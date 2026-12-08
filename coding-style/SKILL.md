@@ -98,7 +98,7 @@ description: コードを書く・直すときのコーディング規約とコ�
         /**
          * @note 子スレッド未起動なので排他処理は不要
          */
-        this->inStreamId = streamId;
+        this->data = data;
 ```
 
 ### 2.3 要否の判定手順
