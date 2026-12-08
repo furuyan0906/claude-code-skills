@@ -52,6 +52,9 @@ run_codex.sh - OpenAI Codex CLI (codex exec) を非対話で実行し、生ロ�
   --model MODEL      Codex に使わせるモデル (codex exec -m 相当)
   --prompt-file FILE プロンプトをこのファイルから読む (省略時は標準入力)
   --tail-lines N     標準出力に出すログ末尾の行数 (既定: 40)
+  --check            codex が使えるかだけを調べる。他の引数は無視する。
+                     見つかれば絶対パスを標準出力に出して終了コード 0、
+                     無ければ "codex not found" を標準エラーに出して終了コード 127。
   --help             このヘルプ
 
 ログ:
@@ -83,10 +86,27 @@ codex exec に渡すオプション (codex-cli 0.154.0 で実在を確認済み)
 
 終了コード:
   codex の終了コードをそのまま返す。
+  codex が見つからなければ (通常・--resume とも) 127。引数の誤りは 2。
 USAGE_EOF
 }
 
 die() { echo "run_codex.sh: エラー: $*" >&2; exit 2; }
+
+# 127 は「codex が無い」専用。呼び出し側はこれを見て Opus 経路へ切り替える。
+codex_missing() {
+  echo "codex not found: ${CODEX_BIN:-(PATH 上に無し)} (環境変数 CODEX_BIN で上書き可)" >&2
+  exit 127
+}
+codex_usable() { [ -n "$CODEX_BIN" ] && [ -x "$CODEX_BIN" ]; }
+
+# --check は他の引数より先に見る (他の引数は無視する)
+for _arg in "$@"; do
+  if [ "$_arg" = "--check" ]; then
+    codex_usable || codex_missing
+    printf '%s\n' "$CODEX_BIN"
+    exit 0
+  fi
+done
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -119,7 +139,7 @@ case "$EFFORT" in
   *) die "--effort の値が不正: $EFFORT (low|medium|high)" ;;
 esac
 [ -d "$CWD" ] || die "--cwd のディレクトリが無い: $CWD"
-[ -n "$CODEX_BIN" ] && [ -x "$CODEX_BIN" ] || die "codex が見つからない: ${CODEX_BIN:-(PATH 上に無し)} (環境変数 CODEX_BIN で上書き可)"
+codex_usable || codex_missing
 
 # プロンプト本文を読む
 RAW_PROMPT=""
